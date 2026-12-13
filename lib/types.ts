@@ -27,6 +27,9 @@ export interface Txn {
   lines?: TxnLine[]; // break one payment into parts with their own categories (remainder stays on the main category)
   tripId?: string;
   refundOf?: string; // id of the purchase this money-in refunds
+  wiseId?: string; // created from a Wise spend; amount = what it cost you in £
+  origAmount?: number; // amount in the currency actually paid
+  origCurrency?: string;
   kind: TxnKind;
   society?: string;
   person?: string; // for paybacks: who paid you back
@@ -43,6 +46,30 @@ export interface TxnLine {
   category: string;
   sub?: string;
   detail?: string;
+}
+
+/**
+ * A line in your Wise log.
+ * topup   – £ from your bank into Wise (fee in £)
+ * in      – money arriving in any currency from elsewhere (e.g. SGD from DBS); you give its £ value
+ * convert – fromAmount of fromCcy (incl. Wise's fee, in fromCcy) became toAmount of toCcy
+ * spend   – paid amount of ccy from Wise; becomes a Ledger transaction at its £ cost
+ * out     – money sent out to your own bank (not spending)
+ */
+export interface WiseEntry {
+  id: string;
+  date: string;
+  type: 'topup' | 'in' | 'convert' | 'spend' | 'out';
+  ccy: string; // currency of amount (for convert: the from currency)
+  amount: number; // positive
+  fee?: number; // in ccy
+  toCcy?: string; // convert only
+  toAmount?: number; // convert only
+  gbpValue?: number; // 'in' only: what it was worth / cost you in £
+  description?: string;
+  category?: string; // spend only, initial category for the transaction
+  sub?: string;
+  tripId?: string;
 }
 
 export interface Trip {
@@ -103,12 +130,23 @@ export interface BudgetConfig {
   sweep: boolean; // unspent flexible money → savings at month end
 }
 
+export type Bucket = 'spending' | 'savings' | 'investing' | 'travel';
+export type AccountKind = 'everyday' | 'savings' | 'investments' | 'wallet';
+
+/** Part of an account's cash set aside for a different bucket (amount in the account's currency). */
+export interface Earmark { id: string; bucket: Bucket; amount: number; note?: string }
+
 export interface Account {
   id: string;
   name: string;
   currency: Currency;
-  provider: 'trading212' | 'manual';
-  cash: number; // uninvested cash in account currency
+  provider: 'trading212' | 'manual' | 'wise';
+  cash: number; // cash balance in account currency (Wise: worked out from the Wise log)
+  kind?: AccountKind;
+  bucket?: Bucket; // where this account's cash counts by default
+  rate?: number; // interest, % a year
+  updatedAt?: string; // YYYY-MM-DD the balance was last typed in / synced
+  earmarks?: Earmark[];
 }
 
 export interface Holding {
@@ -129,6 +167,7 @@ export interface Snapshot {
   date: string;
   totalGBP: number;
   byAccount: Record<string, number>;
+  buckets?: Record<string, number>;
 }
 
 export interface Goal {
@@ -164,7 +203,7 @@ export interface Plan {
 }
 
 export interface AppState {
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   updatedAt: number;
   txns: Txn[];
   expected: Expected[];
@@ -172,6 +211,7 @@ export interface AppState {
   cats: CategoryDef[];
   budget: BudgetConfig;
   trips: Trip[];
+  wise: WiseEntry[];
   societies: string[];
   accounts: Account[];
   holdings: Holding[];

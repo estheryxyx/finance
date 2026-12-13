@@ -1,16 +1,17 @@
 'use client';
 import { useState } from 'react';
 import Budget from '@/components/Budget';
-import Investments from '@/components/Investments';
+import NetWorth from '@/components/NetWorth';
 import Overview from '@/components/Overview';
 import PlanView from '@/components/Plan';
 import Settings from '@/components/Settings';
 import Transactions from '@/components/Transactions';
 import Trips from '@/components/Trips';
+import Wise from '@/components/Wise';
 import { thisMonth } from '@/lib/format';
 import { StoreProvider, useStore } from '@/lib/store';
 
-const TABS = ['Overview', 'Transactions', 'Trips', 'Budget', 'Investments', 'Plan', 'Settings'] as const;
+const TABS = ['Overview', 'Transactions', 'Trips', 'Wise', 'Budget', 'Net worth', 'Plan', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
 function App() {
@@ -40,8 +41,9 @@ function App() {
       {ready && tab === 'Overview' && <Overview month={month} setMonth={setMonth} go={(t: Tab) => setTab(t)} />}
       {ready && tab === 'Transactions' && <Transactions month={month} setMonth={setMonth} />}
       {ready && tab === 'Trips' && <Trips />}
+      {ready && tab === 'Wise' && <Wise />}
       {ready && tab === 'Budget' && <Budget />}
-      {ready && tab === 'Investments' && <Investments />}
+      {ready && tab === 'Net worth' && <NetWorth go={(t: Tab) => setTab(t)} />}
       {ready && tab === 'Plan' && <PlanView />}
       {ready && tab === 'Settings' && <Settings />}
     </div>

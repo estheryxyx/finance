@@ -1,6 +1,6 @@
 import { DEFAULT_CATS, DEFAULT_RULES } from './categories';
 import { addMonths, thisMonth } from './format';
-import type { AppState, BudgetConfig, Txn } from './types';
+import type { Account, AppState, BudgetConfig, Txn } from './types';
 
 export const SOCIETIES = [
   'CUBWTS',
@@ -34,22 +34,29 @@ export function defaultBudget(): BudgetConfig {
   };
 }
 
+export const DEFAULT_ACCOUNTS: Account[] = [
+  { id: 'chase', name: 'Chase current', currency: 'GBP', provider: 'manual', cash: 0, kind: 'everyday', bucket: 'spending' },
+  { id: 'chase-saver-1', name: 'Chase saver', currency: 'GBP', provider: 'manual', cash: 0, kind: 'savings', bucket: 'savings' },
+  { id: 'chase-saver-2', name: 'Chase saver 2', currency: 'GBP', provider: 'manual', cash: 0, kind: 'savings', bucket: 'savings' },
+  { id: 'scb-my', name: 'Standard Chartered Malaysia', currency: 'MYR', provider: 'manual', cash: 0, kind: 'savings', bucket: 'savings' },
+  { id: 'dbs', name: 'DBS Singapore savings', currency: 'SGD', provider: 'manual', cash: 0, kind: 'savings', bucket: 'savings' },
+  { id: 'wise', name: 'Wise', currency: 'GBP', provider: 'wise', cash: 0, kind: 'wallet', bucket: 'travel' },
+  { id: 't212', name: 'Trading 212', currency: 'GBP', provider: 'trading212', cash: 0, kind: 'investments', bucket: 'investing' },
+];
+
 export function defaultState(): AppState {
   return {
-    version: 3,
+    version: 4,
     updatedAt: 0,
     txns: [],
     expected: [],
     trips: [],
+    wise: [],
     rules: DEFAULT_RULES,
     cats: DEFAULT_CATS,
     budget: defaultBudget(),
     societies: SOCIETIES,
-    accounts: [
-      { id: 'chase', name: 'Chase (current + saver)', currency: 'GBP', provider: 'manual', cash: 0 },
-      { id: 't212', name: 'Trading 212', currency: 'GBP', provider: 'trading212', cash: 0 },
-      { id: 'dbs', name: 'DBS Singapore', currency: 'SGD', provider: 'manual', cash: 0 },
-    ],
+    accounts: DEFAULT_ACCOUNTS.map((a) => ({ ...a })),
     holdings: [
       { id: 'h-sti', accountId: 'dbs', symbol: 'G3B.SI', name: 'Amova Singapore STI ETF', quantity: 0, avgCost: 0, currency: 'SGD' },
     ],

@@ -1,4 +1,5 @@
 import { bucketOf, catKind, DEFAULT_CATS } from './categories';
+import { wiseBook } from './wise';
 import { addMonths, monthKey } from './format';
 import type { AppState, CategoryDef, Expected, Txn } from './types';
 
@@ -267,8 +268,9 @@ export function portfolio(state: AppState) {
     return { ...h, accountName: acct?.name ?? '?', valueGBPx: v, costGBPx: c, pnl: v - c };
   });
   let cash = 0;
+  const wiseValue = state.accounts.some((a) => a.provider === 'wise') ? wiseBook(state.wise ?? [], state.fx).totals.value : 0;
   for (const a of state.accounts) {
-    const c = toGBP(a.cash, a.currency, state.fx) || 0;
+    const c = a.provider === 'wise' ? wiseValue : toGBP(a.cash, a.currency, state.fx) || 0;
     cash += c;
     byAccount[a.id] = (byAccount[a.id] ?? 0) + c;
   }

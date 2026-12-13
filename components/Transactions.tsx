@@ -259,6 +259,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                         {t.kind === 'personal' && t.amount > 0 && !['income', 'transfer'].includes(catKind(state.cats, t.category)) && (
                           <div className="faint" style={{ color: 'var(--good)' }}>↩ refund{t.refundOf ? ` of ${state.txns.find((x) => x.id === t.refundOf)?.description ?? 'a purchase'}` : ''} · takes {gbp(t.amount, 2)} off {t.category}</div>
                         )}
+                        {t.wiseId && <div className="faint">💱 Wise · paid {t.origAmount?.toLocaleString('en-GB', { maximumFractionDigits: 2 })} {t.origCurrency} · £ is what it cost you</div>}
                         {refunded.get(t.id) ? <div className="faint" style={{ color: 'var(--good)' }}>↩ {gbp(refunded.get(t.id)!, 2)} refunded</div> : null}
                         {t.note && !isOpen && <div className="faint">📝 {t.note}</div>}
                       </td>
@@ -278,7 +279,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button className={`btn small ${isOpen ? '' : 'ghost'}`} onClick={() => setOpen(isOpen ? null : t.id)}>{isOpen ? 'Close' : 'Details'}</button>
                         <button className="btn small ghost" title="Make a rule from this" onClick={() => makeRule(t)}>Rule</button>
-                        <button className="btn small ghost" title="Delete" onClick={() => update((st) => ({ ...st, txns: st.txns.filter((x) => x.id !== t.id) }))}>✕</button>
+                        <button className="btn small ghost" title="Delete" onClick={() => { if (t.wiseId && !confirm('This came from your Wise log — delete the Wise entry too?')) return; update((st) => ({ ...st, txns: st.txns.filter((x) => x.id !== t.id), wise: t.wiseId ? (st.wise ?? []).filter((w) => w.id !== t.wiseId) : st.wise })); }}>✕</button>
                       </td>
                     </tr>
                     {isOpen && (

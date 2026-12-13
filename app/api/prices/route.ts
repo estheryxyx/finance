@@ -15,7 +15,7 @@ async function yahoo(symbol: string) {
 }
 
 async function fx() {
-  for (const url of ['https://api.frankfurter.dev/v1/latest?base=GBP&symbols=SGD,USD,MYR,EUR', 'https://api.frankfurter.app/latest?from=GBP&to=SGD,USD,MYR,EUR']) {
+  for (const url of ['https://api.frankfurter.dev/v1/latest?base=GBP', 'https://api.frankfurter.app/latest?from=GBP']) {
     try {
       const r = await fetch(url, { cache: 'no-store' });
       if (r.ok) return { GBP: 1, ...(await r.json()).rates } as Record<string, number>;

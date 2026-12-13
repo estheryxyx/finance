@@ -1,8 +1,8 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { DEFAULT_CATS, DEFAULT_RULES, MIGRATE } from './categories';
-import { defaultBudget, defaultState, demoTxns } from './defaults';
-import type { AppState, Rule, Txn } from './types';
+import { DEFAULT_ACCOUNTS, defaultBudget, defaultState, demoTxns } from './defaults';
+import type { Account, AppState, Rule, Txn } from './types';
 
 const KEY = 'esther-finance-v1';
 
@@ -52,9 +52,24 @@ function toV3(raw: Partial<AppState>): Partial<AppState> {
   return { ...raw, version: 3, cats, rules };
 }
 
+/** v3 → v4: accounts get a type, bucket and rate; add Chase savers, Standard Chartered Malaysia and Wise. */
+function toV4(raw: Partial<AppState>): Partial<AppState> {
+  if ((raw.version ?? 1) >= 4 || !raw.accounts?.length) return { ...raw, version: 4 };
+  const defaults = Object.fromEntries(DEFAULT_ACCOUNTS.map((a) => [a.id, a]));
+  const accounts: Account[] = raw.accounts.map((a): Account => {
+    const d = defaults[a.id];
+    if (!d) return { ...a, kind: a.kind ?? 'savings', bucket: a.bucket ?? 'savings' };
+    return { ...a, name: a.name === 'Chase (current + saver)' || a.name === 'DBS Singapore' ? d.name : a.name, kind: a.kind ?? d.kind, bucket: a.bucket ?? d.bucket };
+  });
+  for (const d of DEFAULT_ACCOUNTS) if (!accounts.some((a) => a.id === d.id)) accounts.push({ ...d });
+  const order = DEFAULT_ACCOUNTS.map((a) => a.id);
+  accounts.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+  return { ...raw, version: 4, accounts };
+}
+
 function migrate(raw: Partial<AppState>): AppState {
   const d = defaultState();
-  const v2 = toV3(toV2(raw));
+  const v2 = toV4(toV3(toV2(raw)));
   return {
     ...d, ...v2,
     plan: { ...d.plan, ...(v2.plan ?? {}) },
@@ -80,6 +95,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const raw = JSON.parse(s);
           if ((raw.version ?? 1) < 2 && !localStorage.getItem(KEY + '-backup-v1')) localStorage.setItem(KEY + '-backup-v1', s); // safety copy before upgrading
           if ((raw.version ?? 1) === 2 && !localStorage.getItem(KEY + '-backup-v2')) localStorage.setItem(KEY + '-backup-v2', s);
+          if ((raw.version ?? 1) === 3 && !localStorage.getItem(KEY + '-backup-v3')) localStorage.setItem(KEY + '-backup-v3', s);
           local = migrate(raw);
         }
       } catch {}

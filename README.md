@@ -41,6 +41,14 @@ Run locally: `npm install && npm run dev` (put keys in `.env.local`).
 - **Trips tab**: add a trip with dates → Ledger suggests transactions from those days (and travel booked beforehand). Adding moves them into Travel so they come from the travel fund. Compare trips by cost per day, stay per night, food per day.
 - **Overview → Term** shows Michaelmas / Lent / Easter / Long Vac totals against budget. Tap a budget row to see subcategories and details (e.g. Formals: St John's ×2 £52).
 
+## Net worth tab
+
+Every account (Chase current, two Chase savers, Standard Chartered Malaysia, DBS Singapore savings, Wise, Trading 212) in £ at live rates, with interest rates, "as of" dates (flagged after 30 days) and currency mix. Each account counts in a bucket — Savings, Investing, Travel, Spending money — and part of any account can be earmarked for another bucket. Buckets are compared with your plan (travel fund, investing not yet moved, rent still to be billed) and turned into suggested moves. Each balance update records a point on the history chart.
+
+## Wise tab
+
+Log top-ups, conversions (amount incl. fee → amount received), money in from elsewhere, and spends. Each currency keeps an average £ cost per unit (fees included); spends are priced at that cost and appear in Transactions automatically, so your budget shows what foreign spending really cost you. Shows fees paid, your effective rate per conversion, and today's value vs what you paid. Make Chase → Wise top-ups an *Internal transfer* (Rule: "wise").
+
 ## One-offs, refunds, loans, editing categories
 
 - **One-offs** (applications, visas, deposits): outside the monthly budget, deducted from Savings.
