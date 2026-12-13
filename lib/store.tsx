@@ -1,7 +1,8 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { defaultState, demoTxns } from './defaults';
-import type { AppState } from './types';
+import { DEFAULT_RULES, MIGRATE } from './categories';
+import { defaultBudget, defaultState, demoTxns } from './defaults';
+import type { AppState, Rule, Txn } from './types';
 
 const KEY = 'esther-finance-v1';
 
@@ -16,9 +17,36 @@ interface Ctx {
 
 const StoreCtx = createContext<Ctx | null>(null);
 
+/** v1 → v2: flat categories become Category › Subcategory; default rules are replaced, your own rules are kept and mapped. */
+function toV2(raw: Partial<AppState>): Partial<AppState> {
+  if ((raw.version ?? 1) >= 2) return raw;
+  const map = (cat?: string): [string | undefined, string | undefined] => {
+    if (!cat) return [cat, undefined];
+    const m = MIGRATE[cat];
+    return m ? [m[0], m[1]] : [cat, undefined];
+  };
+  const txns = (raw.txns ?? []).map((t: Txn) => {
+    if (t.kind !== 'personal' && t.kind !== 'transfer') return t;
+    const [category, sub] = map(t.category);
+    return { ...t, category: category!, sub: t.sub ?? sub };
+  });
+  const own = (raw.rules ?? []).filter((r: Rule) => !/^r\d+$/.test(r.id)).map((r: Rule) => {
+    const [category, sub] = map(r.category);
+    return { ...r, category, sub: r.sub ?? sub };
+  });
+  return { ...raw, version: 2, txns, rules: [...own, ...DEFAULT_RULES] };
+}
+
 function migrate(raw: Partial<AppState>): AppState {
   const d = defaultState();
-  return { ...d, ...raw, plan: { ...d.plan, ...(raw.plan ?? {}) }, fx: { ...d.fx, ...(raw.fx ?? {}) } } as AppState;
+  const v2 = toV2(raw);
+  return {
+    ...d, ...v2,
+    plan: { ...d.plan, ...(v2.plan ?? {}) },
+    fx: { ...d.fx, ...(v2.fx ?? {}) },
+    budget: { ...defaultBudget(), ...(v2.budget ?? {}) },
+    cats: v2.cats?.length ? v2.cats : d.cats,
+  } as AppState;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -33,7 +61,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let local: AppState | null = null;
       try {
         const s = localStorage.getItem(KEY);
-        if (s) local = migrate(JSON.parse(s));
+        if (s) {
+          const raw = JSON.parse(s);
+          if ((raw.version ?? 1) < 2 && !localStorage.getItem(KEY + '-backup-v1')) localStorage.setItem(KEY + '-backup-v1', s); // safety copy before upgrading
+          local = migrate(raw);
+        }
       } catch {}
       let chosen = local;
       try {
@@ -50,6 +82,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (remote.current) setSync('error');
       }
       if (!chosen) chosen = { ...defaultState(), txns: demoTxns() };
+      try { localStorage.setItem(KEY, JSON.stringify(chosen)); } catch {} // persist any upgrade straight away
       setState(chosen);
       setReady(true);
     })();

@@ -54,7 +54,8 @@ export default function PlanView() {
   const jobIncome = incomeAt(plan, plan.jobStart);
   const avg = useMemo(() => recentAverage(state.txns, thisMonth()), [state.txns]);
   const pf = useMemo(() => portfolio(state), [state]);
-  const proj = useMemo(() => project(plan, pf.cash, pf.value), [plan, pf.cash, pf.value]);
+  const incoming = useMemo(() => (state.expected ?? []).filter((e) => e.status === 'pending').reduce((a, e) => a + e.amount, 0), [state.expected]);
+  const proj = useMemo(() => project(plan, pf.cash + incoming, pf.value), [plan, pf.cash, pf.value, incoming]);
   const yearly = proj.filter((_, i) => i % 12 === 0 && i > 0);
 
   const goals = state.goals.map((g) => ({ g, st: goalStatus(g, plan) }));
@@ -106,7 +107,7 @@ export default function PlanView() {
             <Field label="Cash interest %"><NumInput value={plan.cashRatePct} step={0.1} onChange={(v) => set({ cashRatePct: v })} /></Field>
             <Field label="Investment return %"><NumInput value={plan.investReturnPct} step={0.5} onChange={(v) => set({ investReturnPct: v })} /></Field>
           </div>
-          <p className="faint" style={{ marginBottom: 0 }}>Starts from today’s tracked cash ({gbp(pf.cash)}) and investments ({gbp(pf.value)}). The band shows return ±4%/yr.</p>
+          <p className="faint" style={{ marginBottom: 0 }}>Starts from today’s tracked cash ({gbp(pf.cash)}{incoming ? `, plus ${gbp(incoming)} net expected` : ''}) and investments ({gbp(pf.value)}). The band shows return ±4%/yr.</p>
         </div>
       </div>
 

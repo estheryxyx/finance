@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { ALL_CATEGORIES, applyRules, KIND_LABEL } from '@/lib/categories';
+import { applyRules, KIND_LABEL } from '@/lib/categories';
 import { defaultState, demoTxns } from '@/lib/defaults';
 import { uid } from '@/lib/format';
 import { useStore } from '@/lib/store';
@@ -10,7 +10,7 @@ export default function Settings() {
   const { state, update, replace, sync } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [soc, setSoc] = useState('');
-  const [rule, setRule] = useState({ match: '', category: 'Groceries', kind: 'personal' as TxnKind, society: '' });
+  const [rule, setRule] = useState({ match: '', category: 'Groceries', sub: '', kind: 'personal' as TxnKind, society: '' });
 
   const exportJSON = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -57,23 +57,27 @@ export default function Settings() {
         <div className="row" style={{ marginBottom: 10 }}>
           <input placeholder="Description contains…" value={rule.match} onChange={(e) => setRule({ ...rule, match: e.target.value })} />
           <select value={rule.kind} onChange={(e) => setRule({ ...rule, kind: e.target.value as TxnKind })}>{(Object.keys(KIND_LABEL) as TxnKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
-          <select value={rule.category} onChange={(e) => setRule({ ...rule, category: e.target.value })}>{ALL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+          {(rule.kind === 'personal' || rule.kind === 'transfer') && <>
+            <select value={rule.category} onChange={(e) => setRule({ ...rule, category: e.target.value, sub: '' })}>{state.cats.filter((c) => (rule.kind === 'transfer' ? c.kind === 'transfer' : !['society', 'payback'].includes(c.kind))).map((c) => <option key={c.name}>{c.name}</option>)}</select>
+            <select value={rule.sub} onChange={(e) => setRule({ ...rule, sub: e.target.value })}><option value="">— sub —</option>{(state.cats.find((c) => c.name === rule.category)?.subs ?? []).map((x) => <option key={x}>{x}</option>)}</select>
+          </>}
           {(rule.kind === 'society' || rule.kind === 'reimbursement') && (
             <select value={rule.society} onChange={(e) => setRule({ ...rule, society: e.target.value })}><option value="">Society…</option>{state.societies.map((s) => <option key={s}>{s}</option>)}</select>
           )}
           <button className="btn small" onClick={() => {
             if (!rule.match) return;
-            update((s) => ({ ...s, rules: [{ id: uid(), match: rule.match.toLowerCase(), category: rule.category, kind: rule.kind, society: rule.society || undefined }, ...s.rules] }));
+            const personalish = rule.kind === 'personal' || rule.kind === 'transfer';
+            update((s) => ({ ...s, rules: [{ id: uid(), match: rule.match.toLowerCase(), category: personalish ? rule.category : undefined, sub: personalish ? rule.sub || undefined : undefined, kind: rule.kind, society: rule.society || undefined }, ...s.rules] }));
             setRule({ ...rule, match: '' });
           }}>Add rule</button>
-          <button className="btn small ai" onClick={() => update((s) => ({ ...s, txns: s.txns.map((t) => applyRules({ ...t, category: undefined, kind: undefined, society: undefined } as any, s.rules)) }))}>Re-apply rules to all transactions</button>
+          <button className="btn small ai" onClick={() => update((s) => ({ ...s, txns: s.txns.map((t) => applyRules({ ...t, category: undefined, sub: undefined, kind: undefined, society: undefined } as any, s.rules)) }))}>Re-apply rules to all transactions</button>
         </div>
         <div className="tablewrap" style={{ maxHeight: 360, overflowY: 'auto' }}>
           <table>
             <thead><tr><th>Contains</th><th>Type</th><th>Category</th><th>Society</th><th></th></tr></thead>
             <tbody>
               {state.rules.map((r) => (
-                <tr key={r.id}><td><code>{r.match}</code></td><td>{r.kind ? KIND_LABEL[r.kind] : 'Personal'}</td><td>{r.category}</td><td>{r.society}</td>
+                <tr key={r.id}><td><code>{r.match}</code></td><td>{r.kind ? KIND_LABEL[r.kind] : 'Personal'}</td><td>{r.category}{r.sub ? ` › ${r.sub}` : ''}</td><td>{r.society}</td>
                   <td><button className="btn small ghost" onClick={() => update((s) => ({ ...s, rules: s.rules.filter((x) => x.id !== r.id) }))}>✕</button></td></tr>
               ))}
             </tbody>

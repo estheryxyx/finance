@@ -1,14 +1,16 @@
 'use client';
 import { useState } from 'react';
+import Budget from '@/components/Budget';
 import Investments from '@/components/Investments';
 import Overview from '@/components/Overview';
 import PlanView from '@/components/Plan';
 import Settings from '@/components/Settings';
 import Transactions from '@/components/Transactions';
+import Trips from '@/components/Trips';
 import { thisMonth } from '@/lib/format';
 import { StoreProvider, useStore } from '@/lib/store';
 
-const TABS = ['Overview', 'Transactions', 'Investments', 'Plan', 'Settings'] as const;
+const TABS = ['Overview', 'Transactions', 'Trips', 'Budget', 'Investments', 'Plan', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
 function App() {
@@ -16,6 +18,7 @@ function App() {
   const [month, setMonth] = useState(thisMonth());
   const { state, update, sync, ready } = useStore();
   const demo = state.txns.some((t) => t.source === 'demo');
+  const flagged = state.txns.filter((t) => t.flagged).length;
   const syncLabel = { local: 'Saved on this device', syncing: 'Syncing…', synced: 'Synced', error: 'Sync error' }[sync];
 
   return (
@@ -24,7 +27,7 @@ function App() {
         <h1 className="brand">Ledger<small>{ready ? syncLabel : 'Loading…'}</small></h1>
         <nav className="tabs">
           {TABS.map((t) => (
-            <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
+            <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}{t === 'Transactions' && flagged > 0 ? <span className="tabcount">{flagged}</span> : null}</button>
           ))}
         </nav>
       </header>
@@ -36,6 +39,8 @@ function App() {
       )}
       {ready && tab === 'Overview' && <Overview month={month} setMonth={setMonth} go={(t: Tab) => setTab(t)} />}
       {ready && tab === 'Transactions' && <Transactions month={month} setMonth={setMonth} />}
+      {ready && tab === 'Trips' && <Trips />}
+      {ready && tab === 'Budget' && <Budget />}
       {ready && tab === 'Investments' && <Investments />}
       {ready && tab === 'Plan' && <PlanView />}
       {ready && tab === 'Settings' && <Settings />}

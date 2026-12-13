@@ -28,15 +28,20 @@ export async function POST(req: Request) {
   const { action, payload } = await req.json();
   try {
     if (action === 'categorise') {
-      const { txns, categories, societies } = payload;
+      const { txns, categories, societies, people = [] } = payload;
       const sys = `You categorise UK bank transactions for a Cambridge student who runs several university societies and pays for some society costs on her personal card, then gets reimbursed.
-Return ONLY a JSON array: [{"id": string, "category": string, "kind": "personal"|"society"|"reimbursement"|"transfer", "society": string|null}].
-- category must be one of: ${categories.join(', ')}.
+Return ONLY a JSON array: [{"id": string, "category": string, "sub": string|null, "detail": string|null, "kind": "personal"|"society"|"reimbursement"|"transfer"|"payback", "society": string|null, "person": string|null, "flag": boolean, "reason": string|null}].
+- Categories (name, what it's for, allowed subcategories): ${categories.map((c: any) => `${c.name} [${c.kind}]${c.subs.length ? ': ' + c.subs.join(' / ') : ''}`).join('; ')}.
+- "category" must be one of those names exactly; "sub" must be one of that category's subcategories, or null.
+- Her income: "Scholarship" (termly ~£3,720 from a university/trust), "Side income" (regular ~£750 work payment), "Hourly pay" (smaller per-hour work payments). Use "Rent & college" for college bill payments. Use "Travel" for trips (flights, accommodation, spending abroad). Formal hall dinners go to Social › Formals. Refunds into a spending category keep that category (positive amount).
+- "detail": a short specific label when the description makes it clear — for Formals the college (e.g. "St John's", "Trinity"), for shopping the shop or item, for transport the route or operator. Keep an existing detail. Otherwise null.
 - kind "society": spend that looks like it is for a society event (bulk wine, venue hire, catering, group trip bookings, printing, large Eventbrite/Stripe-type costs). Use category "Society".
 - kind "reimbursement": money in from a society, college or treasurer paying her back. Use category "Society".
 - kind "transfer": moves to her own savings or investment accounts (Trading 212, DBS, saver pots). Use "Investing" or "Savings".
 - Known societies: ${societies.join(', ')}. Set society only when reasonably clear, else null.
-- When unsure, prefer kind "personal".`;
+- kind "payback": a friend sending money back for a shared bill (bank transfer in from a person's name, often an odd amount, often with a note like "airbnb" or "dinner"). Use category "Split payback" and set "person" to their name (match one of these if it fits: ${people.join(', ') || 'none yet'}).
+- When unsure, prefer kind "personal".
+- Set "flag": true with a short "reason" (under 8 words) ONLY when you genuinely cannot tell what the transaction is — e.g. an unfamiliar merchant code, a person's name with no context, or a large one-off. Otherwise "flag": false, "reason": null.`;
       const out = await claude(sys, JSON.stringify(txns), 4000);
       return NextResponse.json({ result: json(out) });
     }

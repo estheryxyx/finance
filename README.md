@@ -24,6 +24,29 @@ Run locally: `npm install && npm run dev` (put keys in `.env.local`).
 - **Trading 212**: create a key with *account data* and *portfolio* permissions only. The secret is shown once.
 - **DBS**: no API, so edit units and average cost after each monthly buy. Symbol `G3B.SI` is the Amova (ex-Nikko AM) STI ETF.
 
+## Budget (Phase 1)
+
+- **Budget tab**: scholarship payments, the months they're spread over, rent per night and your residence dates. Ledger works out *flexible money per month* = (scholarship − rent for nights in residence) ÷ months.
+- Flexible money is split by % into Groceries, Eating out, Social, Shopping, Gifts and Essentials & misc. Anything categorised **Hourly pay** tops up Groceries/Eating out that month.
+- **Side income** goes to the Pot (travel fund / investing / savings) and never touches the flexible budget. **Travel** spending draws on the travel fund.
+- Unspent flexible money is swept to Savings at month end.
+- The college bill: categorise the payment as **Rent & college** and it settles against accrued rent.
+- Upgrading from the old version maps your categories automatically and keeps a backup copy in the browser (`esther-finance-v1-backup-v1`).
+
+## Details, parts, splits and trips (Phases 2–3)
+
+- **Details** on any transaction (Transactions → *Details*): a Detail field (which college, what you bought), the trip, a note, splits and parts.
+- **Parts**: break one payment into pieces with their own categories, e.g. a college bill = rent + Trinity formal (Social › Formals) + laundry. The remainder stays on the main category.
+- **Splits**: “my share is £30” or “others owe £60”; names optional. Paybacks tagged *Friend paid back* + name are matched to that person's oldest open bills.
+- **Trips tab**: add a trip with dates → Ledger suggests transactions from those days (and travel booked beforehand). Adding moves them into Travel so they come from the travel fund. Compare trips by cost per day, stay per night, food per day.
+- **Overview → Term** shows Michaelmas / Lent / Easter / Long Vac totals against budget. Tap a budget row to see subcategories and details (e.g. Formals: St John's ×2 £52).
+
+## Split bills, flags and expected money
+
+- **Split a group bill**: on an expense, click *Split / note* → pick how many people → name who owes what. Only your share counts as spend. When they pay you back, set that incoming row to *Friend paid back* and pick their name. Tick *settled* if they paid cash.
+- **Not sure what something is?** Tap ⚑ and add a note. Flagged items show on the Overview and as a count on the Transactions tab.
+- **Expected money** (Overview → Expected): add pay or reimbursements you're waiting for, or bills you've committed to. Imports tick them off automatically when a matching amount (±£1, within ~a month) arrives.
+
 ## Notes
 
 - Without Redis, data lives in your browser's localStorage. Use Settings → Download backup now and then.

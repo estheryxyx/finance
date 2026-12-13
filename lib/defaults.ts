@@ -1,6 +1,6 @@
-import { DEFAULT_RULES } from './categories';
+import { DEFAULT_CATS, DEFAULT_RULES } from './categories';
 import { addMonths, thisMonth } from './format';
-import type { AppState, Txn } from './types';
+import type { AppState, BudgetConfig, Txn } from './types';
 
 export const SOCIETIES = [
   'CUBWTS',
@@ -11,12 +11,39 @@ export const SOCIETIES = [
   'CUVCPE',
 ];
 
+// Placeholder residence periods (typical Cambridge normal periods of residence 2026/27) until real dates are entered.
+export function defaultBudget(): BudgetConfig {
+  return {
+    scholarship: [
+      { id: 's1', label: 'Michaelmas 2026', date: '2026-10-01', amount: 3720 },
+      { id: 's2', label: 'Lent 2027', date: '2027-01-05', amount: 3720 },
+      { id: 's3', label: 'Easter 2027', date: '2027-04-17', amount: 3720 },
+    ],
+    spreadFrom: '2026-10',
+    spreadMonths: 12,
+    dailyRent: 29.94,
+    residence: [
+      { id: 'r1', label: 'Michaelmas 2026', from: '2026-10-03', to: '2026-12-12', estimated: true },
+      { id: 'r2', label: 'Lent 2027', from: '2027-01-09', to: '2027-03-20', estimated: true },
+      { id: 'r3', label: 'Easter 2027', from: '2027-04-17', to: '2027-06-26', estimated: true },
+    ],
+    flexPct: { Groceries: 35, 'Eating out': 15, Social: 20, Shopping: 10, Gifts: 5, 'Essentials & misc': 15 },
+    hourlyToGroceriesPct: 70,
+    pot: { travel: 30, investing: 20, savings: 50 },
+    sweep: true,
+  };
+}
+
 export function defaultState(): AppState {
   return {
-    version: 1,
+    version: 2,
     updatedAt: 0,
     txns: [],
+    expected: [],
+    trips: [],
     rules: DEFAULT_RULES,
+    cats: DEFAULT_CATS,
+    budget: defaultBudget(),
     societies: SOCIETIES,
     accounts: [
       { id: 'chase', name: 'Chase (current + saver)', currency: 'GBP', provider: 'manual', cash: 0 },
@@ -58,28 +85,29 @@ export function demoTxns(): Txn[] {
   const out: Txn[] = [];
   const end = thisMonth();
   let id = 0;
-  const add = (m: string, day: number, description: string, amount: number, category: string, kind: Txn['kind'] = 'personal', society?: string) =>
-    out.push({ id: `demo${id++}`, date: `${m}-${String(day).padStart(2, '0')}`, description, amount: Math.round(amount * 100) / 100, category, kind, society, source: 'demo' });
+  const add = (m: string, day: number, description: string, amount: number, category: string, kind: Txn['kind'] = 'personal', society?: string, sub?: string) =>
+    out.push({ id: `demo${id++}`, date: `${m}-${String(day).padStart(2, '0')}`, description, amount: Math.round(amount * 100) / 100, category, sub, kind, society, source: 'demo' });
 
   for (let k = -6; k <= 0; k++) {
     const m = addMonths(end, k);
-    add(m, 1, 'Monthly allowance', 750, 'Allowance');
-    for (let i = 0; i < 7; i++) add(m, 2 + i * 4, ['Sainsbury\'s', 'Tesco Express', 'Aldi', 'Co-op'][i % 4], -(12 + rnd() * 28), 'Groceries');
-    for (let i = 0; i < 6; i++) add(m, 3 + i * 4, ['Pret A Manger', 'Fitzbillies', 'Costa'][i % 3], -(3 + rnd() * 5), 'Coffee & snacks');
-    for (let i = 0; i < 3; i++) add(m, 5 + i * 8, ['Dishoom', 'Nando\'s', 'Deliveroo'][i], -(15 + rnd() * 25), 'Eating out');
-    add(m, 6, 'Trainline', -(18 + rnd() * 40), 'Transport');
-    add(m, 9, 'Spotify', -11.99, 'Subscriptions');
-    add(m, 9, 'Claude.ai subscription', -18, 'Subscriptions');
-    add(m, 12, 'giffgaff', -10, 'Phone & internet');
-    add(m, 14, ['Uniqlo', 'Amazon', 'COS '][Math.abs(k) % 3], -(20 + rnd() * 70), 'Shopping');
-    add(m, 20, 'Boots', -(6 + rnd() * 15), 'Personal care');
+    add(m, 1, 'Side work pay', 750, 'Side income');
+    for (let i = 0; i < 7; i++) add(m, 2 + i * 4, ['Sainsbury\'s', 'Tesco Express', 'Aldi', 'Co-op'][i % 4], -(12 + rnd() * 28), 'Groceries', 'personal', undefined, 'Supermarket');
+    for (let i = 0; i < 6; i++) add(m, 3 + i * 4, ['Pret A Manger', 'Fitzbillies', 'Costa'][i % 3], -(3 + rnd() * 5), 'Eating out', 'personal', undefined, 'Coffee & snacks');
+    for (let i = 0; i < 3; i++) add(m, 5 + i * 8, ['Dishoom', 'Nando\'s', 'Deliveroo'][i], -(15 + rnd() * 25), 'Eating out', 'personal', undefined, 'Restaurants');
+    add(m, 6, 'Trainline', -(18 + rnd() * 40), 'Essentials & misc', 'personal', undefined, 'Transport');
+    add(m, 9, 'Spotify', -11.99, 'Essentials & misc', 'personal', undefined, 'Subscriptions');
+    add(m, 9, 'Claude.ai subscription', -18, 'Essentials & misc', 'personal', undefined, 'Subscriptions');
+    add(m, 12, 'giffgaff', -10, 'Essentials & misc', 'personal', undefined, 'Phone & internet');
+    add(m, 14, ['Uniqlo', 'Amazon', 'COS '][Math.abs(k) % 3], -(20 + rnd() * 70), 'Shopping', 'personal', undefined, 'Clothes');
+    add(m, 20, 'Boots', -(6 + rnd() * 15), 'Shopping', 'personal', undefined, 'Personal care & beauty');
     add(m, 25, 'Trading 212', -150, 'Investing', 'transfer');
+    add(m, 18, ['St John\'s formal', 'Trinity formal', 'Magdalene formal'][Math.abs(k) % 3], -(22 + rnd() * 10), 'Social', 'personal', undefined, 'Formals');
     // society spending that inflates the raw Chase numbers
     if (k % 2 === 0) add(m, 11, 'Majestic Wine — tasting stock', -(180 + rnd() * 260), 'Society', 'society', 'CUBWTS');
     if (k === -4 || k === -1) add(m, 16, 'Booking.com — society trip deposit', -(400 + rnd() * 300), 'Society', 'society', 'Travel Society');
     if (k % 2 !== 0) add(m, 18, 'CUBWTS reimbursement', 160 + rnd() * 200, 'Society', 'reimbursement', 'CUBWTS');
     if (k === 0 || k === -3) add(m, 22, 'Travel Society reimbursement', 380, 'Society', 'reimbursement', 'Travel Society');
-    if (k === -2) add(m, 15, 'Ryanair', -89, 'Travel');
+    if (k === -2) add(m, 15, 'Ryanair', -89, 'Travel', 'personal', undefined, 'Flights');
   }
   return out.filter((t) => t.date <= new Date().toISOString().slice(0, 10));
 }
