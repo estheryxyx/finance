@@ -7,8 +7,8 @@ import type { CategoryDef, SplitShare, Trip, Txn, TxnLine } from '@/lib/types';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function SplitEditor({ t, people, status, onChange }: {
-  t: Txn; people: string[]; status?: { name: string; owed: number; paid: number }[]; onChange: (split: SplitShare[] | undefined) => void;
+export function SplitEditor({ t, people, status, onChange, onLend }: {
+  t: Txn; people: string[]; status?: { name: string; owed: number; paid: number }[]; onChange: (split: SplitShare[] | undefined) => void; onLend?: () => void;
 }) {
   const total = -t.amount;
   const split = t.split ?? [];
@@ -37,6 +37,12 @@ export function SplitEditor({ t, people, status, onChange }: {
           <span className="faint">people incl. you</span>
         </div>
       </div>
+      {onLend && (
+        <div className="row mt">
+          <button className="btn small" onClick={onLend}>💸 Lent — they owe it all</button>
+          <span className="faint">for money you lent: none of it counts as your spending; it shows under Owed to you until they pay you back</span>
+        </div>
+      )}
       <div className="row mt">
         <span className="faint">or: my share is</span>
         <input type="number" step="0.01" value={split.length ? r2(mine) : ''} placeholder={String(total)} onChange={(e) => othersOwe(total - (parseFloat(e.target.value) || 0))} style={{ width: 90 }} />
@@ -111,8 +117,30 @@ export function LinesEditor({ t, cats, details, onChange }: { t: Txn; cats: Cate
   );
 }
 
-export function DetailsPanel({ t, cats, trips, people, status, details, patch, onDone }: {
-  t: Txn; cats: CategoryDef[]; trips: Trip[]; people: string[]; status?: { name: string; owed: number; paid: number }[];
+function RefundLink({ t, txns, patch }: { t: Txn; txns: Txn[]; patch: (p: Partial<Txn>) => void }) {
+  const word = t.description.toLowerCase().replace(/refund|faster payment|from|[^a-z ]/g, ' ').trim().split(/\s+/)[0] ?? '';
+  const cutoff = new Date(Date.parse(t.date) - 150 * 86400000).toISOString().slice(0, 10);
+  const candidates = txns
+    .filter((x) => x.kind === 'personal' && x.amount < 0 && x.date <= t.date && x.date >= cutoff)
+    .map((x) => ({ x, score: (word && x.description.toLowerCase().includes(word) ? 2 : 0) + (Math.abs(-x.amount - t.amount) < 0.01 ? 2 : -x.amount >= t.amount ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score || b.x.date.localeCompare(a.x.date))
+    .slice(0, 25);
+  return (
+    <label className="field">Refund of… <span className="faint">puts this money back against the original purchase’s category</span>
+      <select value={t.refundOf ?? ''} onChange={(e) => {
+        const o = txns.find((x) => x.id === e.target.value);
+        if (!o) return patch({ refundOf: undefined });
+        patch({ refundOf: o.id, kind: 'personal', category: o.category, sub: o.sub, detail: o.detail, tripId: o.tripId });
+      }}>
+        <option value="">— not linked —</option>
+        {candidates.map(({ x }) => <option key={x.id} value={x.id}>{x.date.slice(8)}/{x.date.slice(5, 7)} · {x.description} · {gbp(x.amount, 2)} · {x.category}{x.sub ? ` › ${x.sub}` : ''}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function DetailsPanel({ t, cats, trips, people, status, details, txns, patch, onDone }: {
+  t: Txn; cats: CategoryDef[]; trips: Trip[]; people: string[]; status?: { name: string; owed: number; paid: number }[]; txns: Txn[];
   details: (cat: string) => string[]; patch: (p: Partial<Txn>) => void; onDone: () => void;
 }) {
   const isExpense = t.kind === 'personal' && t.amount < 0;
@@ -136,9 +164,13 @@ export function DetailsPanel({ t, cats, trips, people, status, details, patch, o
           </span>
         </label>
       </div>
+      {t.kind === 'personal' && t.amount > 0 && (
+        <div className="mt" style={{ maxWidth: 640 }}><RefundLink t={t} txns={txns} patch={patch} /></div>
+      )}
       {isExpense && (
         <div className="grid g2 mt">
-          <SplitEditor t={t} people={people} status={status} onChange={(split) => patch({ split })} />
+          <SplitEditor t={t} people={people} status={status} onChange={(split) => patch({ split })}
+            onLend={() => patch({ category: 'Lent to friends', sub: undefined, split: [{ name: t.split?.[0]?.name ?? t.person ?? '', amount: -t.amount }] })} />
           <LinesEditor t={t} cats={cats} details={details} onChange={(lines) => patch({ lines })} />
         </div>
       )}

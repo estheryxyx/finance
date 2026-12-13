@@ -33,6 +33,7 @@ export interface MonthStats {
   flexSpend: number; // spending that counts against the flexible budget (incl. Uncategorised)
   travelSpend: number;
   rentPaid: number;
+  oneoffSpend: number; // outside the budget, comes out of savings
   rawOut: number; // everything that left the account
   society: number;
   reimbursed: number;
@@ -54,7 +55,7 @@ export interface MonthStats {
 
 export function monthStats(txns: Txn[], month: string, cats: CategoryDef[] = DEFAULT_CATS): MonthStats {
   const s: MonthStats = {
-    month, income: 0, incomeBy: {}, spend: 0, flexSpend: 0, travelSpend: 0, rentPaid: 0, rawOut: 0, society: 0, reimbursed: 0,
+    month, income: 0, incomeBy: {}, spend: 0, flexSpend: 0, travelSpend: 0, rentPaid: 0, oneoffSpend: 0, rawOut: 0, society: 0, reimbursed: 0,
     invested: 0, movedInvesting: 0, movedSavings: 0, fronted: 0, flagged: 0, flaggedAmount: 0, net: 0,
     savingsRate: 0, needs: 0, treats: 0, other: 0, byCategory: {}, bySub: {}, byDetail: {},
   };
@@ -94,6 +95,7 @@ export function monthStats(txns: Txn[], month: string, cats: CategoryDef[] = DEF
           if (ak === 'flex' || ak === 'other') s.flexSpend += v;
           else if (ak === 'travel') s.travelSpend += v;
           else if (ak === 'fixed') s.rentPaid += v;
+          else if (ak === 'oneoff') s.oneoffSpend += v;
           s[bucketOf(a.category)] += v;
         }
         break;

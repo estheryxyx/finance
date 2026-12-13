@@ -46,7 +46,9 @@ export interface MonthBudget {
   hourly: number; // hourly pay this month (tops up food)
   total: number; // base + hourly
   lines: BudgetLine[];
-  uncategorised: number;
+  uncategorised: number; // all unsorted categories together
+  otherRows: { name: string; spent: number }[]; // Uncategorised, Refunds (unsorted), …
+  oneoff: number;
   spent: number; // flexSpend
   left: number;
   elapsed: number; // 0–1 share of the month gone
@@ -73,7 +75,8 @@ export function monthBudget(state: AppState, month: string, plan = yearPlan(stat
     const spent = stats.byCategory[c.name] ?? 0;
     return { name: c.name, pct, budget, spent, left: budget - spent, topUp, subs: stats.bySub[c.name] ?? {}, details: stats.byDetail[c.name] ?? {} };
   });
-  const uncategorised = stats.byCategory['Uncategorised'] ?? 0;
+  const otherRows = state.cats.filter((c) => c.kind === 'other').map((c) => ({ name: c.name, spent: stats.byCategory[c.name] ?? 0 })).filter((r) => Math.abs(r.spent) > 0.005);
+  const uncategorised = otherRows.reduce((a, r) => a + r.spent, 0);
   const total = base + hourly;
   const now = thisMonth();
   let elapsed = 1;
@@ -85,7 +88,7 @@ export function monthBudget(state: AppState, month: string, plan = yearPlan(stat
   const nights = plan.nights[month] ?? 0;
   const side = stats.incomeBy['Side income'] ?? 0;
   return {
-    month, inWindow, base, hourly, total, lines, uncategorised,
+    month, inWindow, base, hourly, total, lines, uncategorised, otherRows, oneoff: stats.oneoffSpend,
     spent: stats.flexSpend, left: total - stats.flexSpend, elapsed,
     rentAccrued: nights * b.dailyRent, nights, rentPaid: stats.rentPaid,
     side, pot: { travel: (side * b.pot.travel) / 100, investing: (side * b.pot.investing) / 100, savings: (side * b.pot.savings) / 100 },
@@ -98,7 +101,7 @@ export function pots(state: AppState, upTo: string) {
   const plan = yearPlan(state.budget);
   const start = state.budget.spreadFrom;
   const now = thisMonth();
-  let travel = 0, investAlloc = 0, invested = 0, savings = 0, swept = 0, rentAccrued = 0, rentPaid = 0;
+  let travel = 0, investAlloc = 0, invested = 0, savings = 0, swept = 0, rentAccrued = 0, rentPaid = 0, oneoffs = 0;
   const n = monthsBetween(start, upTo);
   const history: { month: string; travel: number; savings: number }[] = [];
   for (let i = 0; i <= n; i++) {
@@ -107,7 +110,8 @@ export function pots(state: AppState, upTo: string) {
     travel += mb.pot.travel - mb.travelSpend;
     investAlloc += mb.pot.investing;
     invested += mb.stats.movedInvesting;
-    savings += mb.pot.savings;
+    savings += mb.pot.savings - mb.oneoff;
+    oneoffs += mb.oneoff;
     // Sweep only finished months: what's left of the flexible budget goes to savings (an overspend comes out of it).
     if (state.budget.sweep && m < now && mb.inWindow) { savings += mb.left; swept += mb.left; }
     rentAccrued += mb.rentAccrued;
@@ -115,7 +119,7 @@ export function pots(state: AppState, upTo: string) {
     history.push({ month: m, travel, savings });
   }
   // Travel bookings made before the scholarship year still draw on the fund
-  return { travel, investAlloc, invested, toInvest: investAlloc - invested, savings, swept, rentAccrued, rentPaid, rentOutstanding: rentAccrued - rentPaid, history };
+  return { travel, investAlloc, invested, toInvest: investAlloc - invested, savings, swept, oneoffs, rentAccrued, rentPaid, rentOutstanding: rentAccrued - rentPaid, history };
 }
 
 /** Cambridge terms by month: Michaelmas Oct–Dec, Lent Jan–Mar, Easter Apr–Jun, Long Vacation Jul–Sep. */
@@ -150,7 +154,9 @@ export function periodBudget(state: AppState, months: string[]): MonthBudget {
   const spent = sum((x) => x.spent);
   return {
     month: months[0], inWindow: parts.some((x) => x.inWindow), base: sum((x) => x.base), hourly: sum((x) => x.hourly), total, lines,
-    uncategorised: sum((x) => x.uncategorised), spent, left: total - spent, elapsed: sum((x) => x.elapsed) / parts.length,
+    uncategorised: sum((x) => x.uncategorised), oneoff: sum((x) => x.oneoff),
+    otherRows: Object.entries(parts.flatMap((x) => x.otherRows).reduce((a, r) => ({ ...a, [r.name]: (a[r.name] ?? 0) + r.spent }), {} as Record<string, number>)).map(([name, spent]) => ({ name, spent })),
+    spent, left: total - spent, elapsed: sum((x) => x.elapsed) / parts.length,
     rentAccrued: sum((x) => x.rentAccrued), nights: sum((x) => x.nights), rentPaid: sum((x) => x.rentPaid), side: sum((x) => x.side),
     pot: { travel: sum((x) => x.pot.travel), investing: sum((x) => x.pot.investing), savings: sum((x) => x.pot.savings) },
     travelSpend: sum((x) => x.travelSpend), stats: first.stats,

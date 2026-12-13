@@ -36,7 +36,7 @@ export function defaultBudget(): BudgetConfig {
 
 export function defaultState(): AppState {
   return {
-    version: 2,
+    version: 3,
     updatedAt: 0,
     txns: [],
     expected: [],

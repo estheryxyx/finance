@@ -143,13 +143,13 @@ export default function Overview({ month, setMonth, go }: { month: string; setMo
                     </Fragment>
                   );
                 })}
-                {mb.uncategorised !== 0 && (
-                  <tr style={{ background: 'var(--warn-soft)' }}>
-                    <td colSpan={3}>Uncategorised <span className="faint">— counts against your budget until sorted</span></td>
-                    <td className="num">{gbp(mb.uncategorised)}</td><td colSpan={2}></td>
+                {mb.otherRows.map((r) => (
+                  <tr key={r.name} style={{ background: r.spent > 0 ? 'var(--warn-soft)' : 'var(--good-soft)' }}>
+                    <td colSpan={3}>{r.name} <span className="faint">— {r.spent > 0 ? 'counts against your budget until sorted' : 'unmatched refunds, credited to your budget until linked'}</span></td>
+                    <td className="num">{gbp(r.spent)}</td><td colSpan={2}></td>
                     <td><button className="btn small" onClick={() => go('Transactions')}>Sort</button></td>
                   </tr>
-                )}
+                ))}
                 <tr className="total">
                   <td>Total</td><td className="num faint">{mb.lines.reduce((a, l) => a + l.pct, 0)}%</td>
                   <td className="num">{gbp(mb.total)}</td><td className="num">{gbp(mb.spent)}</td>
@@ -178,6 +178,7 @@ export default function Overview({ month, setMonth, go }: { month: string; setMo
             <tr><td>Savings <span className="faint">incl. {gbp(p.swept)} swept</span></td><td className={`num ${p.savings < 0 ? 'neg' : ''}`}>{gbp(p.savings)}</td></tr>
             <tr><td>Investing: allocated</td><td className="num">{gbp(p.investAlloc)}</td></tr>
             <tr><td>Investing: actually moved</td><td className="num">{gbp(p.invested)}</td></tr>
+            {p.oneoffs > 0 && <tr><td>One-offs paid from savings <span className="faint">{mb.oneoff ? `(${gbp(mb.oneoff)} this ${view})` : ''}</span></td><td className="num">−{gbp(p.oneoffs)}</td></tr>}
             {p.toInvest > 1 && <tr><td colSpan={2}><span className="pill accent">Move {gbp(p.toInvest)} to Trading 212 / DBS</span></td></tr>}
           </tbody></table>
           <h3 className="mt">Rent</h3>

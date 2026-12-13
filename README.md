@@ -41,6 +41,13 @@ Run locally: `npm install && npm run dev` (put keys in `.env.local`).
 - **Trips tab**: add a trip with dates → Ledger suggests transactions from those days (and travel booked beforehand). Adding moves them into Travel so they come from the travel fund. Compare trips by cost per day, stay per night, food per day.
 - **Overview → Term** shows Michaelmas / Lent / Easter / Long Vac totals against budget. Tap a budget row to see subcategories and details (e.g. Formals: St John's ×2 £52).
 
+## One-offs, refunds, loans, editing categories
+
+- **One-offs** (applications, visas, deposits): outside the monthly budget, deducted from Savings.
+- **Refunds**: open the refund's Details → *Refund of…* → pick the original purchase; it copies the category, so the refund reduces that spending. Unlinked refunds sit in *Refunds (unsorted)* and still reduce your budget spend.
+- **Lent money**: open the transfer's Details → *💸 Lent — they owe it all* → name the friend. It isn't your spending; their repayment (*Friend paid back*) closes it.
+- **Categories** (Budget tab → Categories): add categories (budget %, one-off, income), rename or delete them and their subcategories. Renames update every transaction and rule.
+
 ## Split bills, flags and expected money
 
 - **Split a group bill**: on an expense, click *Split / note* → pick how many people → name who owes what. Only your share counts as spend. When they pay you back, set that incoming row to *Friend paid back* and pick their name. Tick *settled* if they paid cash.

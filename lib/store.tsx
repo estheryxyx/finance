@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { DEFAULT_RULES, MIGRATE } from './categories';
+import { DEFAULT_CATS, DEFAULT_RULES, MIGRATE } from './categories';
 import { defaultBudget, defaultState, demoTxns } from './defaults';
 import type { AppState, Rule, Txn } from './types';
 
@@ -37,9 +37,24 @@ function toV2(raw: Partial<AppState>): Partial<AppState> {
   return { ...raw, version: 2, txns, rules: [...own, ...DEFAULT_RULES] };
 }
 
+/** v2 → v3: add One-offs, Refunds (unsorted) and Eating out › College hall & buttery to existing setups. */
+function toV3(raw: Partial<AppState>): Partial<AppState> {
+  if ((raw.version ?? 1) >= 3 || !raw.cats?.length) return { ...raw, version: 3 };
+  let cats = raw.cats.map((c) => (c.name === 'Eating out' && !c.subs.includes('College hall & buttery') ? { ...c, subs: [c.subs[0], 'College hall & buttery', ...c.subs.slice(1)].filter(Boolean) } : c));
+  for (const add of DEFAULT_CATS.filter((c) => c.name === 'Refunds (unsorted)' || c.name === 'One-offs' || c.name === 'Lent to friends')) {
+    if (!cats.some((c) => c.name === add.name)) {
+      const i = cats.findIndex((c) => c.name === 'Uncategorised');
+      cats = [...cats.slice(0, i + 1), add, ...cats.slice(i + 1)];
+    }
+  }
+  const newRules = DEFAULT_RULES.filter((r) => r.category === 'One-offs' || r.category === 'Refunds (unsorted)');
+  const rules = [...(raw.rules ?? []), ...newRules.filter((r) => !(raw.rules ?? []).some((x) => x.match === r.match))];
+  return { ...raw, version: 3, cats, rules };
+}
+
 function migrate(raw: Partial<AppState>): AppState {
   const d = defaultState();
-  const v2 = toV2(raw);
+  const v2 = toV3(toV2(raw));
   return {
     ...d, ...v2,
     plan: { ...d.plan, ...(v2.plan ?? {}) },
@@ -64,6 +79,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (s) {
           const raw = JSON.parse(s);
           if ((raw.version ?? 1) < 2 && !localStorage.getItem(KEY + '-backup-v1')) localStorage.setItem(KEY + '-backup-v1', s); // safety copy before upgrading
+          if ((raw.version ?? 1) === 2 && !localStorage.getItem(KEY + '-backup-v2')) localStorage.setItem(KEY + '-backup-v2', s);
           local = migrate(raw);
         }
       } catch {}

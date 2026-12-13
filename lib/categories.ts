@@ -2,12 +2,15 @@ import type { CategoryDef, CatKind, Rule, Txn, TxnKind } from './types';
 
 export const DEFAULT_CATS: CategoryDef[] = [
   { name: 'Groceries', kind: 'flex', subs: ['Supermarket', 'College shop & account', 'Other food shops'] },
-  { name: 'Eating out', kind: 'flex', subs: ['Restaurants', 'Coffee & snacks', 'Takeaway & delivery'] },
+  { name: 'Eating out', kind: 'flex', subs: ['Restaurants', 'College hall & buttery', 'Coffee & snacks', 'Takeaway & delivery'] },
   { name: 'Social', kind: 'flex', subs: ['Formals', 'Drinks & nights out', 'Events & tickets', 'Activities & sport', 'Bops & college events'] },
   { name: 'Shopping', kind: 'flex', subs: ['Clothes', 'Personal care & beauty', 'Tech', 'Room & home', 'Books & stationery'] },
   { name: 'Gifts', kind: 'flex', subs: ['Birthdays', 'Other gifts'] },
   { name: 'Essentials & misc', kind: 'flex', subs: ['Phone & internet', 'Subscriptions', 'Transport', 'Study', 'Health', 'Other'] },
   { name: 'Uncategorised', kind: 'other', subs: [] },
+  { name: 'Refunds (unsorted)', kind: 'other', subs: [] },
+  { name: 'Lent to friends', kind: 'other', subs: [] },
+  { name: 'One-offs', kind: 'oneoff', subs: ['Applications & fees', 'Visas & admin', 'Deposits', 'Equipment', 'Other'] },
   { name: 'Rent & college', kind: 'fixed', subs: ['College bill'] },
   { name: 'Travel', kind: 'travel', subs: ['Flights', 'Trains & coaches', 'Local transport', 'Accommodation', 'Food & drink', 'Activities & sights', 'Shopping & souvenirs', 'Insurance & visas', 'Other'] },
   { name: 'Scholarship', kind: 'income', subs: [] },
@@ -24,6 +27,16 @@ export const DEFAULT_CATS: CategoryDef[] = [
 export const SOCIETY_CATEGORY = 'Society';
 export const PAYBACK_CATEGORY = 'Split payback';
 export const UNCATEGORISED = 'Uncategorised';
+export const REFUNDS = 'Refunds (unsorted)';
+
+/** Categories the app's logic relies on by name: they can get new subcategories but can't be renamed or deleted. */
+export const LENT = 'Lent to friends';
+export const PROTECTED = new Set(['Uncategorised', 'Refunds (unsorted)', 'Lent to friends', 'Rent & college', 'Travel', 'Scholarship', 'Side income', 'Hourly pay', 'Investing', 'Savings', 'Internal transfer', 'Society', 'Split payback', 'Groceries', 'Eating out']);
+
+export const CAT_KIND_LABEL: Record<string, string> = {
+  flex: 'Monthly budget (%)', other: 'Unsorted (counts against budget)', fixed: 'Rent (covered by rent commitment)',
+  travel: 'Travel fund', oneoff: 'Outside budget — paid from savings', income: 'Income', transfer: 'Transfer', society: 'Society', payback: 'Payback',
+};
 
 export function catKind(cats: CategoryDef[], name: string): CatKind {
   return cats.find((c) => c.name === name)?.kind ?? 'other';
@@ -72,6 +85,8 @@ export const DEFAULT_RULES: Rule[] = [
   r('chase saver', 'Savings', undefined, 'transfer'),
   r('round up', 'Savings', undefined, 'transfer'),
   r('interest', 'Other income', 'Interest'),
+  r('refund', 'Refunds (unsorted)'),
+  ...['applicant portal', 'graduate admissions', 'ucas', 'gov.uk visa', 'ukvi', 'ielts'].map((m) => r(m, 'One-offs', 'Applications & fees')),
 ];
 
 /** Old flat categories → new Category › Subcategory. */

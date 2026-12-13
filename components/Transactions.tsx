@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { billStatus, knownDetails, knownPeople, matchExpected, monthStats, myShare } from '@/lib/analytics';
-import { applyRules, KIND_LABEL, PAYBACK_CATEGORY, personalCats, SOCIETY_CATEGORY, UNCATEGORISED } from '@/lib/categories';
+import { applyRules, catKind, KIND_LABEL, PAYBACK_CATEGORY, personalCats, SOCIETY_CATEGORY, UNCATEGORISED } from '@/lib/categories';
 import { importBankCSV, txnKey, type ParsedRow } from '@/lib/csv';
 import { gbp, monthLabel, uid } from '@/lib/format';
 import { callAI, useStore } from '@/lib/store';
@@ -12,7 +12,7 @@ import { MonthPicker } from './Overview';
 const KINDS: TxnKind[] = ['personal', 'society', 'reimbursement', 'payback', 'transfer'];
 type Filter = string; // '' | TxnKind | 'flagged' | 'split' | 'lines' | 'trip:<id>' | 'notrip-travel'
 
-const GROUP: Record<string, string> = { flex: 'Budget', other: 'Budget', fixed: 'Rent', travel: 'Travel fund', income: 'Income', transfer: 'Transfers' };
+const GROUP: Record<string, string> = { flex: 'Budget', other: 'Budget', fixed: 'Rent', travel: 'Travel fund', oneoff: 'Outside budget (from savings)', income: 'Income', transfer: 'Transfers' };
 
 function CategorySelect({ t, cats, onChange }: { t: Txn; cats: CategoryDef[]; onChange: (category: string) => void }) {
   if (t.kind === 'society' || t.kind === 'reimbursement') return <span className="faint">{SOCIETY_CATEGORY}</span>;
@@ -70,6 +70,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const bills = useMemo(() => billStatus(state.txns), [state.txns]);
   const detailsFor = useMemo(() => { const cache: Record<string, string[]> = {}; return (cat: string) => (cache[cat] ??= knownDetails(state.txns, cat).slice(0, 40)); }, [state.txns]);
   const tripName = (id?: string) => state.trips.find((x) => x.id === id)?.name;
+  const refunded = useMemo(() => { const m = new Map<string, number>(); for (const t of state.txns) if (t.refundOf) m.set(t.refundOf, (m.get(t.refundOf) ?? 0) + t.amount); return m; }, [state.txns]);
 
   const stage = (parsed: ParsedRow[], skipped: number, from: string) => {
     const fresh = parsed.filter((r) => !existing.has(txnKey(r)));
@@ -255,6 +256,10 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                         {t.split?.length ? (
                           <div className="faint">You {gbp(myShare(t), 2)} · {(bills.get(t.id) ?? []).map((p) => `${p.name || 'others'} ${gbp(p.owed, 2)}${p.owed - p.paid < 0.5 ? ' ✓' : p.paid > 0 ? ` (${gbp(p.owed - p.paid, 2)} open)` : ''}`).join(' · ')}</div>
                         ) : null}
+                        {t.kind === 'personal' && t.amount > 0 && !['income', 'transfer'].includes(catKind(state.cats, t.category)) && (
+                          <div className="faint" style={{ color: 'var(--good)' }}>↩ refund{t.refundOf ? ` of ${state.txns.find((x) => x.id === t.refundOf)?.description ?? 'a purchase'}` : ''} · takes {gbp(t.amount, 2)} off {t.category}</div>
+                        )}
+                        {refunded.get(t.id) ? <div className="faint" style={{ color: 'var(--good)' }}>↩ {gbp(refunded.get(t.id)!, 2)} refunded</div> : null}
                         {t.note && !isOpen && <div className="faint">📝 {t.note}</div>}
                       </td>
                       <td className={`num ${t.amount > 0 ? 'pos' : ''}`}>{gbp(t.amount, 2)}</td>
@@ -280,7 +285,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                       <tr className="expand">
                         <td></td>
                         <td colSpan={7}>
-                          <DetailsPanel t={t} cats={state.cats} trips={state.trips} people={people} status={bills.get(t.id)} details={detailsFor}
+                          <DetailsPanel t={t} cats={state.cats} trips={state.trips} people={people} status={bills.get(t.id)} details={detailsFor} txns={state.txns}
                             patch={(p) => patch(t.id, p)} onDone={() => setOpen(null)} />
                         </td>
                       </tr>

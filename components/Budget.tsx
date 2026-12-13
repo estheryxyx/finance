@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { residenceNights, yearPlan } from '@/lib/budget';
-import { flexCats } from '@/lib/categories';
+import { CAT_KIND_LABEL, flexCats, PROTECTED } from '@/lib/categories';
 import { gbp, monthLabel, uid } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import type { BudgetConfig, CategoryDef } from '@/lib/types';
@@ -132,30 +132,124 @@ export default function Budget() {
 function CategoryEditor() {
   const { state, update } = useStore();
   const [adding, setAdding] = useState<Record<string, string>>({});
-  const setCats = (fn: (c: CategoryDef[]) => CategoryDef[]) => update((s) => ({ ...s, cats: fn(s.cats) }));
-  const shown = state.cats.filter((c) => ['flex', 'travel', 'fixed', 'income'].includes(c.kind));
+  const [newCat, setNewCat] = useState({ name: '', kind: 'flex' as CategoryDef['kind'] });
+  const [msg, setMsg] = useState('');
+  const shown = state.cats.filter((c) => !['society', 'payback'].includes(c.kind));
+  const order: CategoryDef['kind'][] = ['flex', 'other', 'oneoff', 'travel', 'fixed', 'income', 'transfer'];
+  const used = (name: string, sub?: string) => state.txns.filter((t) => (t.category === name && (sub === undefined || t.sub === sub)) || t.lines?.some((l) => l.category === name && (sub === undefined || l.sub === sub))).length;
+
+  const renameCat = (from: string) => {
+    const to = window.prompt(`Rename “${from}” to:`, from)?.trim();
+    if (!to || to === from) return;
+    if (state.cats.some((c) => c.name === to)) return setMsg(`“${to}” already exists.`);
+    update((s) => {
+      const { [from]: pct, ...rest } = s.budget.flexPct;
+      return {
+        ...s,
+        cats: s.cats.map((c) => (c.name === from ? { ...c, name: to } : c)),
+        txns: s.txns.map((t) => ({ ...t, category: t.category === from ? to : t.category, lines: t.lines?.map((l) => (l.category === from ? { ...l, category: to } : l)) })),
+        rules: s.rules.map((r) => (r.category === from ? { ...r, category: to } : r)),
+        budget: { ...s.budget, flexPct: pct !== undefined ? { ...rest, [to]: pct } : s.budget.flexPct },
+      };
+    });
+    setMsg(`Renamed “${from}” → “${to}” everywhere.`);
+  };
+  const deleteCat = (name: string) => {
+    const n = used(name);
+    if (!confirm(`Delete “${name}”?${n ? ` Its ${n} transaction${n > 1 ? 's' : ''} move to Uncategorised.` : ''}`)) return;
+    update((s) => {
+      const { [name]: _, ...flexPct } = s.budget.flexPct;
+      return {
+        ...s,
+        cats: s.cats.filter((c) => c.name !== name),
+        txns: s.txns.map((t) => ({ ...t, ...(t.category === name ? { category: 'Uncategorised', sub: undefined } : {}), lines: t.lines?.map((l) => (l.category === name ? { ...l, category: 'Uncategorised', sub: undefined } : l)) })),
+        rules: s.rules.filter((r) => r.category !== name),
+        budget: { ...s.budget, flexPct },
+      };
+    });
+  };
+  const renameSub = (cat: string, from: string) => {
+    const to = window.prompt(`Rename “${from}” to:`, from)?.trim();
+    if (!to || to === from) return;
+    update((s) => ({
+      ...s,
+      cats: s.cats.map((c) => (c.name === cat ? { ...c, subs: c.subs.map((x) => (x === from ? to : x)) } : c)),
+      txns: s.txns.map((t) => ({ ...t, sub: t.category === cat && t.sub === from ? to : t.sub, lines: t.lines?.map((l) => (l.category === cat && l.sub === from ? { ...l, sub: to } : l)) })),
+      rules: s.rules.map((r) => (r.category === cat && r.sub === from ? { ...r, sub: to } : r)),
+    }));
+  };
+  const addSub = (cat: string) => {
+    const v = (adding[cat] ?? '').trim();
+    if (!v) return;
+    update((s) => ({ ...s, cats: s.cats.map((x) => (x.name === cat && !x.subs.includes(v) ? { ...x, subs: [...x.subs, v] } : x)) }));
+    setAdding({ ...adding, [cat]: '' });
+  };
+  const addCat = () => {
+    const name = newCat.name.trim();
+    if (!name) return;
+    if (state.cats.some((c) => c.name === name)) return setMsg(`“${name}” already exists.`);
+    update((s) => {
+      const i = s.cats.map((c) => c.kind).lastIndexOf(newCat.kind);
+      const at = i >= 0 ? i + 1 : s.cats.length;
+      return {
+        ...s,
+        cats: [...s.cats.slice(0, at), { name, kind: newCat.kind, subs: [] }, ...s.cats.slice(at)],
+        budget: newCat.kind === 'flex' ? { ...s.budget, flexPct: { ...s.budget.flexPct, [name]: 0 } } : s.budget,
+      };
+    });
+    setMsg(newCat.kind === 'flex' ? `Added “${name}” at 0% — give it a share in Flexible split above (and take it from another line so it adds to 100%).` : `Added “${name}”.`);
+    setNewCat({ ...newCat, name: '' });
+  };
+
   return (
     <div className="card mt">
-      <h2>Subcategories <span className="faint" style={{ textTransform: 'none', letterSpacing: 0 }}>add the breakdown you want to see</span></h2>
-      <div className="grid g3">
-        {shown.map((c) => (
-          <div key={c.name}>
-            <h3>{c.name} <span className="faint" style={{ fontWeight: 400 }}>{c.kind === 'flex' ? 'budget' : c.kind === 'travel' ? 'travel fund' : c.kind === 'fixed' ? 'rent' : 'income'}</span></h3>
-            <div className="row" style={{ gap: 6 }}>
-              {c.subs.map((s) => (
-                <span key={s} className="pill">{s}<button className="btn small ghost" style={{ padding: 0 }} title="Remove (existing transactions keep the label)" onClick={() => setCats((cs) => cs.map((x) => (x.name === c.name ? { ...x, subs: x.subs.filter((y) => y !== s) } : x)))}>✕</button></span>
-              ))}
-            </div>
-            <div className="row" style={{ marginTop: 6 }}>
-              <input placeholder="+ subcategory" value={adding[c.name] ?? ''} onChange={(e) => setAdding({ ...adding, [c.name]: e.target.value })}
-                onKeyDown={(e) => {
-                  const v = (adding[c.name] ?? '').trim();
-                  if (e.key === 'Enter' && v) { setCats((cs) => cs.map((x) => (x.name === c.name && !x.subs.includes(v) ? { ...x, subs: [...x.subs, v] } : x))); setAdding({ ...adding, [c.name]: '' }); }
-                }} style={{ width: 160 }} />
+      <h2>Categories <span className="faint" style={{ textTransform: 'none', letterSpacing: 0 }}>✎ to rename (updates every transaction and rule) · ✕ to remove</span></h2>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <input placeholder="New category, e.g. Sport" value={newCat.name} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && addCat()} />
+        <select value={newCat.kind} onChange={(e) => setNewCat({ ...newCat, kind: e.target.value as CategoryDef['kind'] })}>
+          {(['flex', 'oneoff', 'income', 'other'] as const).map((k) => <option key={k} value={k}>{CAT_KIND_LABEL[k]}</option>)}
+        </select>
+        <button className="btn small primary" onClick={addCat}>Add category</button>
+        {msg && <span className="faint">{msg}</span>}
+      </div>
+      {order.map((kind) => {
+        const list = shown.filter((c) => c.kind === kind);
+        if (!list.length) return null;
+        return (
+          <div key={kind} style={{ marginBottom: 14 }}>
+            <div className="faint" style={{ textTransform: 'uppercase', letterSpacing: '.05em', fontSize: 11.5, marginBottom: 6 }}>{CAT_KIND_LABEL[kind]}</div>
+            <div className="grid g3">
+              {list.map((c) => {
+                const locked = PROTECTED.has(c.name);
+                return (
+                  <div key={c.name} className="split-box">
+                    <div className="row spread">
+                      <b>{c.name}</b>
+                      <span className="row" style={{ gap: 2 }}>
+                        <span className="faint">{used(c.name)} txns</span>
+                        {!locked && <button className="btn small ghost" title="Rename" onClick={() => renameCat(c.name)}>✎</button>}
+                        {!locked && <button className="btn small ghost" title="Delete" onClick={() => deleteCat(c.name)}>✕</button>}
+                      </span>
+                    </div>
+                    <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                      {c.subs.map((sname) => (
+                        <span key={sname} className="pill">
+                          {sname}
+                          <button className="btn small ghost" style={{ padding: 0 }} title="Rename" onClick={() => renameSub(c.name, sname)}>✎</button>
+                          <button className="btn small ghost" style={{ padding: 0 }} title="Remove from the list (existing transactions keep the label)" onClick={() => update((s) => ({ ...s, cats: s.cats.map((x) => (x.name === c.name ? { ...x, subs: x.subs.filter((y) => y !== sname) } : x)) }))}>✕</button>
+                        </span>
+                      ))}
+                    </div>
+                    <input placeholder="+ subcategory, Enter to add" value={adding[c.name] ?? ''} onChange={(e) => setAdding({ ...adding, [c.name]: e.target.value })}
+                      onKeyDown={(e) => e.key === 'Enter' && addSub(c.name)} style={{ width: '100%', marginTop: 8 }} />
+                  </div>
+                );
+              })}
             </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
+      <p className="faint" style={{ marginBottom: 0 }}>Core categories (Groceries, Eating out, Travel, Rent & college, the income and transfer ones) can’t be renamed or deleted because the budget maths uses them — but you can add subcategories to all of them.</p>
     </div>
   );
 }

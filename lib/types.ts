@@ -26,6 +26,7 @@ export interface Txn {
   detail?: string; // what exactly, e.g. "St John's", "Uniqlo jeans"
   lines?: TxnLine[]; // break one payment into parts with their own categories (remainder stays on the main category)
   tripId?: string;
+  refundOf?: string; // id of the purchase this money-in refunds
   kind: TxnKind;
   society?: string;
   person?: string; // for paybacks: who paid you back
@@ -77,9 +78,10 @@ export interface Rule {
  * other    – unsorted; counts against the flexible budget until you sort it
  * fixed    – rent & college bill, covered by the rent commitment
  * travel   – paid from the travel fund
+ * oneoff   – outside the monthly budget, paid from savings (applications, visas, deposits)
  * income / transfer / society / payback – not spending
  */
-export type CatKind = 'flex' | 'other' | 'fixed' | 'travel' | 'income' | 'transfer' | 'society' | 'payback';
+export type CatKind = 'flex' | 'other' | 'fixed' | 'travel' | 'oneoff' | 'income' | 'transfer' | 'society' | 'payback';
 export interface CategoryDef {
   name: string;
   kind: CatKind;
@@ -162,7 +164,7 @@ export interface Plan {
 }
 
 export interface AppState {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   updatedAt: number;
   txns: Txn[];
   expected: Expected[];
