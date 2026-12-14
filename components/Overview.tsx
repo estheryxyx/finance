@@ -4,7 +4,8 @@ import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveCo
 import { friendsFloat, lastMonths, societyFloat } from '@/lib/analytics';
 import { monthBudget, periodBudget, pots, termOf, yearPlan } from '@/lib/budget';
 import { addMonths, gbp, monthLabel, pct } from '@/lib/format';
-import { callAI, useStore } from '@/lib/store';
+import { useAI } from '@/lib/ai';
+import { useStore } from '@/lib/store';
 import { ExpectedCard, OwedCard, ReviewCard } from './Pending';
 import { ChartTip, Stat, useColors } from './ui';
 
@@ -30,6 +31,7 @@ export default function Overview({ month, setMonth, go }: { month: string; setMo
   const { state, update } = useStore();
   const c = useColors();
   const [busy, setBusy] = useState(false);
+  const callAI = useAI();
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [view, setView] = useState<'month' | 'term'>('month');
@@ -63,7 +65,7 @@ export default function Overview({ month, setMonth, go }: { month: string; setMo
         owedBySocieties: float.outstanding, owedByFriends: friends.outstanding, unresolvedFlagged: s.flagged, biggestSpends: top,
       });
       update((st) => ({ ...st, aiSummaries: { ...st.aiSummaries, [month]: text } }));
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { if (e.message !== 'Cancelled.') setErr(e.message); }
     setBusy(false);
   };
 
@@ -218,7 +220,7 @@ export default function Overview({ month, setMonth, go }: { month: string; setMo
         <div className="card span2">
           <h2>
             Monthly review
-            <button className="btn small ai" onClick={summarise} disabled={busy}>{busy ? 'Thinking…' : state.aiSummaries[month] ? '✦ Regenerate' : '✦ Generate with AI'}</button>
+            <button className="btn small ai" onClick={summarise} disabled={busy}>{busy ? (state.aiMode === 'api' ? 'Thinking…' : 'Waiting for your paste…') : state.aiSummaries[month] ? '✦ Regenerate' : '✦ Generate with Claude'}</button>
           </h2>
           {err && <p className="err">{err}</p>}
           {state.aiSummaries[month] ? <div className="ai-out">{state.aiSummaries[month]}</div> : (

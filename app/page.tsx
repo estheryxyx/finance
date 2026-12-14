@@ -9,6 +9,7 @@ import Transactions from '@/components/Transactions';
 import Trips from '@/components/Trips';
 import Wise from '@/components/Wise';
 import { thisMonth } from '@/lib/format';
+import { AIProvider } from '@/lib/ai';
 import { StoreProvider, useStore } from '@/lib/store';
 
 const TABS = ['Overview', 'Transactions', 'Trips', 'Wise', 'Budget', 'Net worth', 'Plan', 'Settings'] as const;
@@ -51,5 +52,5 @@ function App() {
 }
 
 export default function Page() {
-  return <StoreProvider><App /></StoreProvider>;
+  return <StoreProvider><AIProvider><App /></AIProvider></StoreProvider>;
 }

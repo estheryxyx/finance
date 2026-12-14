@@ -41,6 +41,10 @@ Run locally: `npm install && npm run dev` (put keys in `.env.local`).
 - **Trips tab**: add a trip with dates → Ledger suggests transactions from those days (and travel booked beforehand). Adding moves them into Travel so they come from the travel fund. Compare trips by cost per day, stay per night, food per day.
 - **Overview → Term** shows Michaelmas / Lent / Easter / Long Vac totals against budget. Tap a budget row to see subcategories and details (e.g. Formals: St John's ×2 £52).
 
+## AI without API credits
+
+By default the ✦ buttons use **Claude chat**: they open a panel that copies a prompt (instructions + only the data for that task), you paste it into a Claude chat, then paste the reply back. Settings → AI switches to the Anthropic API if you ever add credits; with no key or credits it falls back to chat automatically.
+
 ## Net worth tab
 
 Every account (Chase current, two Chase savers, Standard Chartered Malaysia, DBS Singapore savings, Wise, Trading 212) in £ at live rates, with interest rates, "as of" dates (flagged after 30 days) and currency mix. Each account counts in a bucket — Savings, Investing, Travel, Spending money — and part of any account can be earmarked for another bucket. Buckets are compared with your plan (travel fund, investing not yet moved, rent still to be billed) and turned into suggested moves. Each balance update records a point on the history chart.

@@ -37,6 +37,18 @@ export default function Settings() {
       </div>
 
       <div className="card">
+        <h2>AI</h2>
+        <label className="row" style={{ alignItems: 'flex-start', marginBottom: 8 }}>
+          <input type="radio" checked={(state.aiMode ?? 'chat') === 'chat'} onChange={() => update((s) => ({ ...s, aiMode: 'chat' }))} style={{ marginTop: 4 }} />
+          <span><b>Claude chat</b> (free with your Claude plan)<div className="faint">The ✦ buttons copy a prompt with your data; paste it into a Claude chat and paste the reply back.</div></span>
+        </label>
+        <label className="row" style={{ alignItems: 'flex-start' }}>
+          <input type="radio" checked={state.aiMode === 'api'} onChange={() => update((s) => ({ ...s, aiMode: 'api' }))} style={{ marginTop: 4 }} />
+          <span><b>Anthropic API</b> (automatic, needs API credits)<div className="faint">Uses ANTHROPIC_API_KEY on Vercel. If it has no credits, Ledger falls back to Claude chat.</div></span>
+        </label>
+      </div>
+
+      <div className="card">
         <h2>Data</h2>
         <p className="muted" style={{ marginTop: 0 }}>Storage: {sync === 'local' ? 'this browser only. Add Upstash Redis on Vercel to sync between laptop and phone.' : 'synced to your Vercel Redis.'}</p>
         <div className="row">

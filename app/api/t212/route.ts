@@ -6,9 +6,11 @@ export const dynamic = 'force-dynamic';
 // Only Invest and Stocks ISA accounts are supported. Values come back in your account currency (GBP).
 const BASE = process.env.T212_BASE_URL || 'https://live.trading212.com/api/v0';
 
-function authHeader() {
-  const key = process.env.T212_API_KEY;
-  const secret = process.env.T212_API_SECRET;
+// Each Trading 212 key belongs to one account (e.g. Invest or Stocks ISA). Slot 1 = T212_API_KEY/SECRET, slot 2 = T212_API_KEY_2/SECRET_2.
+function authHeader(slot: string) {
+  const sfx = slot === '2' ? '_2' : '';
+  const key = process.env[`T212_API_KEY${sfx}`];
+  const secret = process.env[`T212_API_SECRET${sfx}`];
   if (!key) return null;
   return secret ? 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64') : key; // legacy keys: raw key
 }
@@ -25,9 +27,11 @@ const n = (...xs: unknown[]) => {
 };
 
 export async function GET(req: Request) {
-  const auth = authHeader();
-  if (!auth) return NextResponse.json({ error: 'Add T212_API_KEY and T212_API_SECRET in your Vercel environment variables.' }, { status: 400 });
-  const debug = new URL(req.url).searchParams.has('debug');
+  const params = new URL(req.url).searchParams;
+  const slot = params.get('slot') === '2' ? '2' : '1';
+  const auth = authHeader(slot);
+  if (!auth) return NextResponse.json({ error: slot === '2' ? 'Add T212_API_KEY_2 and T212_API_SECRET_2 (a key created inside your second Trading 212 account) in Vercel, then redeploy.' : 'Add T212_API_KEY and T212_API_SECRET in your Vercel environment variables.' }, { status: 400 });
+  const debug = params.has('debug');
 
   try {
     // Newer endpoints first, fall back to the original v0 ones.

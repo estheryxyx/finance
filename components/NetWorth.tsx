@@ -29,14 +29,14 @@ export default function NetWorth({ go }: { go: (t: any) => void }) {
     setBusy(true);
     const notes: string[] = [];
     const manual = state.holdings.filter((h) => state.accounts.find((a) => a.id === h.accountId)?.provider !== 'trading212');
-    const [prices, t212] = await Promise.all([
+    const t212Accts = state.accounts.filter((a) => a.provider === 'trading212');
+    const [prices, ...t212s] = await Promise.all([
       fetch(`/api/prices?symbols=${encodeURIComponent(manual.map((h) => h.symbol).join(','))}`).then((r) => r.json()).catch((e) => ({ errors: [String(e)] })),
-      state.accounts.some((a) => a.provider === 'trading212')
-        ? fetch('/api/t212').then(async (r) => ({ ok: r.ok, body: await r.json() })).catch((e) => ({ ok: false, body: { error: String(e) } }))
-        : Promise.resolve({ ok: false, body: { error: 'no Trading 212 account' } }),
+      ...t212Accts.map((a) => fetch(`/api/t212?slot=${a.t212Slot ?? 1}`).then(async (r) => ({ id: a.id, name: a.name, slot: a.t212Slot ?? 1, ok: r.ok, body: await r.json() }))
+        .catch((e) => ({ id: a.id, name: a.name, slot: a.t212Slot ?? 1, ok: false, body: { error: String(e) } }))),
     ]);
     if (prices.errors?.length) notes.push(...prices.errors);
-    if (!t212.ok) notes.push('Trading 212: ' + t212.body.error);
+    for (const t of t212s) if (!t.ok) notes.push(`${t.name}: ${t.body.error}`);
     const now = new Date().toISOString();
     save((s) => {
       let holdings = s.holdings.map((h) => {
@@ -44,18 +44,19 @@ export default function NetWorth({ go }: { go: (t: any) => void }) {
         return q ? { ...h, price: q.price, currency: (q.currency === 'GBp' ? 'GBX' : q.currency) as Holding['currency'], updatedAt: now } : h;
       });
       let accounts = s.accounts;
-      const acct = s.accounts.find((a) => a.provider === 'trading212');
-      if (t212.ok && acct) {
+      for (const t212 of t212s) {
+        const acct = s.accounts.find((a) => a.id === t212.id);
+        if (!t212.ok || !acct) continue;
         holdings = [
           ...holdings.filter((h) => h.accountId !== acct.id),
           ...t212.body.positions.map((x: any) => ({
-            id: `t212-${x.ticker}`, accountId: acct.id, symbol: x.ticker, name: x.name, quantity: x.quantity, avgCost: x.avgCost, price: x.price,
+            id: `t212-${t212.slot === 1 ? '' : t212.slot + '-'}${x.ticker}`, accountId: acct.id, symbol: x.ticker, name: x.name, quantity: x.quantity, avgCost: x.avgCost, price: x.price,
             currency: (x.currency === 'GBp' || x.currency === 'GBX' ? 'GBX' : x.currency || 'GBP') as Holding['currency'],
             valueGBP: x.valueGBP, costGBP: x.costGBP, updatedAt: now,
           })),
         ];
-        accounts = s.accounts.map((a) => (a.id === acct.id ? { ...a, cash: t212.body.cash ?? a.cash, updatedAt: todayISO() } : a));
-        notes.push(`Trading 212: ${t212.body.positions.length} positions synced.`);
+        accounts = accounts.map((a) => (a.id === acct.id ? { ...a, cash: t212.body.cash ?? a.cash, updatedAt: todayISO() } : a));
+        notes.push(`${acct.name}: ${t212.body.positions.length} positions synced.`);
       }
       return { ...s, holdings, accounts, fx: prices.fx ? { ...s.fx, ...prices.fx } : s.fx, fxUpdatedAt: prices.fx ? now : s.fxUpdatedAt };
     });
@@ -153,6 +154,9 @@ export default function NetWorth({ go }: { go: (t: any) => void }) {
       <div className="card mt">
         <h2>Accounts <span className="row" style={{ gap: 6, textTransform: 'none', letterSpacing: 0 }}>
           <span className="faint">balances older than {STALE_DAYS} days are flagged</span>
+          {state.accounts.filter((a) => a.provider === 'trading212').length < 2 && (
+            <button className="btn small" onClick={() => save((s) => ({ ...s, accounts: [...s.accounts, { id: 't212-2', name: 'Trading 212 (2nd account)', currency: 'GBP', provider: 'trading212', cash: 0, kind: 'investments', bucket: 'investing', t212Slot: 2 }] }))}>+ Trading 212 account</button>
+          )}
           <button className="btn small" onClick={() => save((s) => ({ ...s, accounts: [...s.accounts, { id: uid(), name: 'New account', currency: 'GBP', provider: 'manual', cash: 0, kind: 'savings', bucket: 'savings' }] }))}>+ Account</button>
         </span></h2>
         <div className="tablewrap">
@@ -168,8 +172,8 @@ export default function NetWorth({ go }: { go: (t: any) => void }) {
                   <Fragment key={a.id}>
                     <tr>
                       <td>
-                        {auto ? <b style={{ fontWeight: 500 }}>{a.name}</b> : <input value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} style={{ width: 210 }} />}
-                        <div className="faint">{a.provider === 'wise' ? 'from your Wise log' : a.provider === 'trading212' ? 'synced via API' : a.currency}{r.holdingsGBP ? ` · + ${gbp(r.holdingsGBP)} holdings` : ''}</div>
+                        {a.provider === 'wise' ? <b style={{ fontWeight: 500 }}>{a.name}</b> : <input value={a.name} onChange={(e) => patchAccount(a.id, { name: e.target.value })} style={{ width: 210 }} />}
+                        <div className="faint">{a.provider === 'wise' ? 'from your Wise log' : a.provider === 'trading212' ? `synced via API key ${a.t212Slot ?? 1}` : a.currency}{r.holdingsGBP ? ` · + ${gbp(r.holdingsGBP)} holdings` : ''}</div>
                       </td>
                       <td>
                         {auto ? <span className="faint">{KIND_LABEL[a.kind ?? 'savings']}</span> : (
@@ -201,7 +205,7 @@ export default function NetWorth({ go }: { go: (t: any) => void }) {
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button className={`btn small ${open === a.id ? '' : 'ghost'}`} onClick={() => setOpen(open === a.id ? null : a.id)}>Earmark</button>
-                        {a.provider === 'manual' && !['chase', 'dbs'].includes(a.id) && <button className="btn small ghost" title="Remove account" onClick={() => confirm(`Remove ${a.name}?`) && save((s) => ({ ...s, accounts: s.accounts.filter((x) => x.id !== a.id) }))}>✕</button>}
+                        {((a.provider === 'manual' && !['chase', 'dbs'].includes(a.id)) || a.id === 't212-2') && <button className="btn small ghost" title="Remove account" onClick={() => confirm(`Remove ${a.name}?`) && save((s) => ({ ...s, accounts: s.accounts.filter((x) => x.id !== a.id), holdings: s.holdings.filter((h) => h.accountId !== a.id) }))}>✕</button>}
                       </td>
                     </tr>
                     {open === a.id && (
@@ -272,7 +276,14 @@ function Holdings({ patchHolding, save }: { patchHolding: (id: string, p: Partia
                   <td>{h.name}<div className="faint">{h.symbol}</div></td>
                   <td className="num">{api ? h.quantity.toFixed(4).replace(/\.?0+$/, '') : <NumInput value={h.quantity} step={1} onChange={(v) => patchHolding(h.id, { quantity: v })} style={{ width: 80, textAlign: 'right' }} />}</td>
                   <td className="num">{api ? money(h.avgCost, h.currency) : <NumInput value={h.avgCost} step={0.01} onChange={(v) => patchHolding(h.id, { avgCost: v })} style={{ width: 80, textAlign: 'right' }} />}</td>
-                  <td className="num">{h.price != null ? money(h.price, h.currency) : <span className="faint">—</span>}</td>
+                  <td className="num">
+                    {api ? (h.price != null ? money(h.price, h.currency) : <span className="faint">—</span>) : (
+                      <>
+                        <NumInput value={h.price ?? NaN} step={0.01} placeholder="type price" onChange={(v) => patchHolding(h.id, { price: v || undefined, updatedAt: new Date().toISOString() })} style={{ width: 86, textAlign: 'right' }} />
+                        <div className="faint">{h.price == null ? 'no price yet' : h.updatedAt ? new Date(h.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</div>
+                      </>
+                    )}
+                  </td>
                   <td className="num">{Number.isFinite(h.valueGBPx) ? gbp(h.valueGBPx) : '—'}</td>
                   <td className={`num ${h.pnl >= 0 ? 'pos' : 'neg'}`}>{Number.isFinite(h.pnl) && h.costGBPx ? `${gbp(h.pnl)} (${pct(h.pnl / h.costGBPx, 1)})` : '—'}</td>
                   <td>{!api && <button className="btn small ghost" onClick={() => save((s) => ({ ...s, holdings: s.holdings.filter((x) => x.id !== h.id) }))}>✕</button>}</td>
@@ -296,7 +307,7 @@ function Holdings({ patchHolding, save }: { patchHolding: (id: string, p: Partia
           </tbody>
         </table>
       </div>
-      <p className="faint" style={{ marginBottom: 0 }}>Trading 212 positions come from the API. DBS and other holdings are manual: update units after each monthly buy; prices refresh from Yahoo Finance. All holdings count in the Investing bucket.</p>
+      <p className="faint" style={{ marginBottom: 0 }}>Trading 212 positions come from the API. For other holdings, update units after each buy; ↻ Update fetches prices from Yahoo Finance where it can. Unit trusts (codes like 0P…) often have no Yahoo price — type the latest price from your bank app instead; it’s kept until a live price replaces it. All holdings count in the Investing bucket.</p>
     </div>
   );
 }

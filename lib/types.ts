@@ -145,6 +145,7 @@ export interface Account {
   kind?: AccountKind;
   bucket?: Bucket; // where this account's cash counts by default
   rate?: number; // interest, % a year
+  t212Slot?: 1 | 2; // which Trading 212 API key this account uses
   updatedAt?: string; // YYYY-MM-DD the balance was last typed in / synced
   earmarks?: Earmark[];
 }
@@ -212,6 +213,7 @@ export interface AppState {
   budget: BudgetConfig;
   trips: Trip[];
   wise: WiseEntry[];
+  aiMode?: 'chat' | 'api'; // chat = copy/paste via a Claude chat (default), api = Anthropic API with credits
   societies: string[];
   accounts: Account[];
   holdings: Holding[];

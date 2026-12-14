@@ -4,7 +4,8 @@ import { billStatus, knownDetails, knownPeople, matchExpected, monthStats, mySha
 import { applyRules, catKind, KIND_LABEL, PAYBACK_CATEGORY, personalCats, SOCIETY_CATEGORY, UNCATEGORISED } from '@/lib/categories';
 import { importBankCSV, txnKey, type ParsedRow } from '@/lib/csv';
 import { gbp, monthLabel, uid } from '@/lib/format';
-import { callAI, useStore } from '@/lib/store';
+import { useAI } from '@/lib/ai';
+import { useStore } from '@/lib/store';
 import type { CategoryDef, Txn, TxnKind } from '@/lib/types';
 import { DetailsPanel } from './TxnDetails';
 import { MonthPicker } from './Overview';
@@ -50,6 +51,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const [pending, setPending] = useState<{ rows: ParsedRow[]; dupes: number; skipped: number; from: string } | null>(null);
   const [paste, setPaste] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
+  const callAI = useAI();
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState({ date: new Date().toISOString().slice(0, 10), description: '', amount: '', kind: 'personal' as TxnKind });
@@ -91,7 +93,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
       const out = await callAI<ParsedRow[]>('parse', { text: paste });
       stage(out.filter((r) => r.date && typeof r.amount === 'number'), 0, 'pasted statement');
       setPaste(null);
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: any) { if (e.message !== 'Cancelled.') setMsg(e.message); }
     setBusy('');
   };
 
@@ -163,7 +165,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
         }),
       }));
       setMsg(`AI reviewed ${target.length} transactions, updated ${changed}${flagged ? ` and flagged ${flagged} it wasn’t sure about (⚑)` : ''}.`);
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: any) { if (e.message !== 'Cancelled.') setMsg(e.message); }
     setBusy('');
   };
 
@@ -182,7 +184,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
             <button className="btn primary" onClick={() => fileRef.current?.click()}>Import CSV</button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
             <button className="btn" onClick={() => setPaste(paste === null ? '' : null)}>Paste statement</button>
-            <button className="btn ai" onClick={aiCategorise} disabled={!!busy || !rows.length}>{busy === 'cat' ? 'Categorising…' : `✦ AI categorise ${rows.length > 150 ? 'first 150' : 'these'}`}</button>
+            <button className="btn ai" onClick={aiCategorise} disabled={!!busy || !rows.length}>{busy === 'cat' ? (state.aiMode === 'api' ? 'Categorising…' : 'Waiting for your paste…') : `✦ AI categorise ${rows.length > 150 ? 'first 150' : 'these'}`}</button>
           </div>
           <span className="row">
             {flaggedTotal > 0 && <button className="pill warn" style={{ border: 0, cursor: 'pointer' }} onClick={() => { setScope('all'); setFilter('flagged'); }}>⚑ {flaggedTotal} to review</button>}
@@ -193,7 +195,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           <div className="mt">
             <p className="faint" style={{ marginTop: 0 }}>Open your Chase statement PDF, select all the transaction lines, copy and paste here. AI will turn it into rows you can review before importing.</p>
             <textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="01 Dec 2026  Sainsbury's  -12.40 ..." />
-            <div className="row mt"><button className="btn ai" onClick={parsePaste} disabled={busy === 'parse'}>{busy === 'parse' ? 'Reading…' : '✦ Extract transactions'}</button></div>
+            <div className="row mt"><button className="btn ai" onClick={parsePaste} disabled={busy === 'parse'}>{busy === 'parse' ? (state.aiMode === 'api' ? 'Reading…' : 'Waiting for your paste…') : '✦ Extract transactions'}</button></div>
           </div>
         )}
         {pending && (
